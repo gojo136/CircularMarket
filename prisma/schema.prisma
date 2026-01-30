@@ -1,0 +1,172 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      UserRole
+  phone     String
+  lat       Float
+  lng       Float
+  address   String
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  materials    Material[]
+  buyerTransactions  Transaction[] @relation("BuyerTransactions")
+  sellerTransactions Transaction[] @relation("SellerTransactions")
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Material {
+  id           String        @id @default(cuid())
+  title        String
+  type         MaterialType
+  quantity     Float
+  unit         String
+  qualityGrade QualityGrade
+  description  String
+  images       String[]
+  price        Float
+  lat          Float
+  lng          Float
+  address      String
+  generatorId  String
+  status       MaterialStatus @default(AVAILABLE)
+  journeyHash  String        @unique
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  // Relations
+  generator     User            @relation(fields: [generatorId], references: [id])
+  transactions  Transaction[]
+  journeySteps  JourneyStep[]
+
+  @@map("materials")
+}
+
+model JourneyStep {
+  id         String      @id @default(cuid())
+  step       JourneyType
+  timestamp  DateTime    @default(now())
+  location   String
+  actor      String
+  hash       String
+  photoUrl   String?
+  materialId String
+
+  // Relations
+  material Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@map("journey_steps")
+}
+
+model Transaction {
+  id         String            @id @default(cuid())
+  materialId String
+  buyerId    String
+  sellerId   String
+  status     TransactionStatus @default(PENDING)
+  price      Float
+  quantity   Float
+  commission Float
+  journeyHash String
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  // Relations
+  material Material @relation(fields: [materialId], references: [id])
+  buyer    User     @relation("BuyerTransactions", fields: [buyerId], references: [id])
+  seller   User     @relation("SellerTransactions", fields: [sellerId], references: [id])
+
+  @@map("transactions")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  message   String
+  sentVia   NotificationChannel
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("notifications")
+}
+
+// Enums
+enum UserRole {
+  WASTE_GENERATOR
+  RECYCLER
+  MANUFACTURER
+  INFORMAL_WORKER
+}
+
+enum MaterialType {
+  PLASTIC
+  METAL
+  PAPER
+  TEXTILE
+  E_WASTE
+  GLASS
+  ORGANIC
+}
+
+enum QualityGrade {
+  A
+  B
+  C
+}
+
+enum MaterialStatus {
+  AVAILABLE
+  RESERVED
+  SOLD
+  IN_TRANSIT
+}
+
+enum JourneyType {
+  COLLECTION
+  VERIFICATION
+  TRANSPORT
+  PROCESSING
+  DELIVERY
+}
+
+enum TransactionStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum NotificationType {
+  MATERIAL_MATCH
+  TRANSACTION
+  JOURNEY_UPDATE
+  VERIFICATION
+}
+
+enum NotificationChannel {
+  IN_APP
+  SMS
+  WHATSAPP
+}
